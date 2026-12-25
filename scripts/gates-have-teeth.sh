@@ -75,4 +75,35 @@ else
   echo "FAIL  plugin model: node not installed, measured nothing"; fail=1
 fi
 
+# The mutant split is read by a script, not by a test.
+shards() { # shards red|green <label> <python edit of one file>
+  want=$1 label=$2 d=$(fresh)
+  if (cd "$d" && python3 -I -c 'import sys
+p, a, b = sys.argv[1:]
+s = open(p).read()
+assert a in s, "pattern not found in " + p
+open(p, "w").write(s.replace(a, b, 1))' "$3" "$4" "$5"); then
+    if out=$(cd "$d" && sh scripts/mutant-shards-cover-every-mutant.sh 2>&1); then got=green; else got=red; fi
+    if [ "$got" = "$want" ]; then echo "ok    $label: $got"; else echo "FAIL  $label: $got, want $want"; echo "$out"; fail=1; fi
+  else
+    echo "FAIL  $label: the edit did not apply, so nothing was measured"; fail=1
+  fi
+  rm -rf "$d"
+}
+ci=.github/workflows/ci.yml
+shards green "mutants: the committed split" $ci 'jobs:' 'jobs:'
+shards green "mutants: a rewritten comment" $ci '# Mutation testing is most of the run' '# shard: [] if: success() in prose only, most of the run'
+shards red "mutants: the matrix is without the last part" $ci '"2/3", "3/3"]' '"2/3"]'
+shards red "mutants: one part twice, one never" $ci '"2/3", "3/3"]' '"2/3", "2/3"]'
+shards red "mutants: the matrix is empty" $ci 'shard: ["1/3", "2/3", "3/3"]' 'shard: []'
+shards red "mutants: the part is not handed over" $ci 'MUTATE_SHARD: ${{ matrix.shard }}' 'OTHER: ${{ matrix.shard }}'
+shards red "mutants: a part takes every other mutant only" scripts/mutate.py '[int(m[1]) - 1::int(m[2])]' '[int(m[1]) - 1::int(m[2]) + 1]'
+shards red "mutants: no mutant listed" scripts/mutate.py 'return MUTANTS
+' 'return []
+'
+shards red "mutants: the verdict does not wait for the parts" $ci 'needs: [gates, mutants]' 'needs: [gates]'
+shards red "mutants: the verdict ignores a red part" $ci ' && [ "$MUTANTS" = "success" ]' ''
+shards red "mutants: the verdict is skipped after a red part" $ci '    if: always()
+' ''
+
 exit $fail

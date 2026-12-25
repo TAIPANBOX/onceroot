@@ -11,6 +11,7 @@ the plan is docs/superpowers/plans/2026-10-27-onceroot-v1.md.
 - oncerootd.service runs as root with UMask 0022, ProtectHome read-only and PrivateTmp. (gate: TestUnitHardening in internal/gates/unit_test.go, teeth TestUnitGateHasTeeth)
 - The shipped rules allow only vetted read-only commands. (gate: TestShippedRulesAllowOnlyVettedReads in internal/gates/rules_test.go)
 - PKGBUILD builds PIE with BIND_NOW and no cgo, never strips at link time, runs the suite in check() and depends on polkit; check() measures the built binaries. (gate: TestPackageBuildHardening in internal/gates/pkgbuild_test.go, teeth TestPackageBuildGateHasTeeth; TestBuiltBinariesAreHardened run by check(), teeth TestELFGateHasTeeth)
+- CI runs the mutants in parts; together they are the whole list, each once, and the verdict job requires every part to succeed. `@decided 2026-12-25`: the run is split to shorten it and no check may drop out. (gate: scripts/mutant-shards-cover-every-mutant.sh in CI, teeth in scripts/gates-have-teeth.sh)
 - Every new test runs red against the unfixed code before the fix.
 - English only; no quotes of the owner, no attribution of decisions
   (`@decided YYYY-MM-DD` paraphrases instead).
