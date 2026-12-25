@@ -5,6 +5,10 @@ Each mutant breaks the logic the way a silent wrong answer would, in a
 throwaway copy of the repository, and requires an existing test to fail.
 A mutant that does not compile is INVALID, never counted as caught.
 Run: python3 -I scripts/mutate.py
+CI runs it in parts: MUTATE_SHARD=2/3 takes every third mutant from the second,
+so the parts together are the whole list. MUTATE_LIST=1 prints the names the run
+would take and tests nothing. scripts/mutant-shards-cover-every-mutant.sh holds
+that the parts CI runs lose none.
 """
 import os
 import re
@@ -89,10 +93,27 @@ def copy_repo(root, dst):
         shutil.copy2(os.path.join(root, rel), os.path.join(dst, rel))
 
 
+def selected(shard):
+    """The mutants of one part. shard is "I/N", or empty for all of them."""
+    if not shard:
+        return MUTANTS
+    m = re.fullmatch(r"([1-9][0-9]*)/([1-9][0-9]*)", shard)
+    if not m or int(m[1]) > int(m[2]):
+        sys.exit(f"MUTATE_SHARD must be I/N with 1 <= I <= N, not {shard!r}")
+    return MUTANTS[int(m[1]) - 1::int(m[2])]
+
+
 def main():
+    mutants = selected(os.environ.get("MUTATE_SHARD", ""))
+    if not mutants:
+        sys.exit("no mutant selected, so nothing was measured")
+    if os.environ.get("MUTATE_LIST") == "1":
+        for m in mutants:
+            print(m[0])
+        return
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     caught = survived = invalid = 0
-    for name, path, old, new, pkg in MUTANTS:
+    for name, path, old, new, pkg in mutants:
         with tempfile.TemporaryDirectory(prefix="onceroot-mut-") as dst:
             copy_repo(root, dst)
             p = os.path.join(dst, path)
@@ -114,7 +135,7 @@ def main():
                 tests = sorted(set(re.findall(r"--- FAIL: (\w+)", out)))
                 print(f"caught    {name}: {', '.join(tests) or 'package failed'}")
                 caught += 1
-    print(f"\n{caught} caught, {survived} survived, {invalid} invalid, of {len(MUTANTS)}")
+    print(f"\n{caught} caught, {survived} survived, {invalid} invalid, of {len(mutants)}")
     sys.exit(1 if survived or invalid else 0)
 
 

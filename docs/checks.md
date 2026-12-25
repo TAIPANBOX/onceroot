@@ -46,6 +46,11 @@ that ignores the program, a journal that skips its signature check, a dialog
 card that shows what does not fit, and 50 more. An existing test must fail for
 each one. A mutant that does not compile counts against the run.
 
+CI runs them in three parts side by side (`MUTATE_SHARD=2/3`).
+`scripts/mutant-shards-cover-every-mutant.sh` fails unless the parts are the
+whole list, each mutant once, and the check that reports for the run waits for
+every part and accepts only success.
+
 ## Fuzzing
 
 `FuzzRender` and `FuzzRenderDialog` feed any arguments, reason and process name
